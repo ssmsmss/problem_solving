@@ -1,23 +1,22 @@
+import { blocksToText, checkBlocks, cleanBlocks } from "./blocks.ts";
 import type { NewSummary, Question, Summary } from "./types.ts";
 
-export const LIMITS = { subject: 100, title: 200, body: 20000 } as const;
+export const LIMITS = { subject: 100, title: 200 } as const;
 
-/** 앞뒤 공백을 정리하고 빈 칸·길이를 확인합니다. 오류가 없으면 errors 가 빈 배열입니다. */
+/** 과목·제목 공백을 정리하고 블록을 정리·확인합니다. 오류가 없으면 errors 가 빈 배열입니다. */
 export function checkSummary(input: NewSummary): { item: NewSummary; errors: string[] } {
-  const item = {
-    subject: input.subject.trim(),
-    title: input.title.trim(),
-    body: input.body.replace(/\s+$/, "").replace(/^\n+/, ""), // 앞의 빈 줄과 끝 공백만 정리
-  };
+  const item = { subject: input.subject.trim(), title: input.title.trim(), blocks: cleanBlocks(input.blocks) };
   const errors: string[] = [];
   if (!item.subject) errors.push("과목을 입력하세요.");
   if (!item.title) errors.push("제목을 입력하세요.");
-  if (!item.body.trim()) errors.push("내용을 입력하세요.");
   if (item.subject.length > LIMITS.subject) errors.push(`과목은 ${LIMITS.subject}자까지 쓸 수 있습니다.`);
   if (item.title.length > LIMITS.title) errors.push(`제목은 ${LIMITS.title}자까지 쓸 수 있습니다.`);
-  if (item.body.length > LIMITS.body) errors.push(`내용은 ${LIMITS.body.toLocaleString()}자까지 쓸 수 있습니다. 두 항목으로 나눠 주세요.`);
+  errors.push(...checkBlocks(item.blocks));
   return { item, errors };
 }
+
+/** 저장용 항목: 블록에서 검색용 글(body)을 만들어 붙입니다. */
+export const withBody = <T extends NewSummary>(item: T) => ({ ...item, body: blocksToText(item.blocks) });
 
 /** 검색어를 공백으로 나눕니다. 모든 단어가 들어간 항목만 찾습니다. */
 export function splitTerms(query: string): string[] {

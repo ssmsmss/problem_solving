@@ -1,8 +1,12 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { readBlocks } from "./blocks.ts";
+import { withBody } from "./summary.ts";
 import type { Store } from "./store.ts";
 import type { MockResult, Question, SubjectCount, SubjectStat, Summary, WrongItem } from "./types.ts";
 
-const PAGE = 1000; // Data API 가 한 번에 돌려주는 기본 최대 행 수
+const PAGE = 1000;
+const IMAGE_BUCKET = "summary-images";
+const IMAGE_EXT: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif" }; // Data API 가 한 번에 돌려주는 기본 최대 행 수
 
 function check<T>(result: { data: T; error: { message: string } | null }): T {
   if (result.error) throw new Error(result.error.message);
@@ -23,7 +27,8 @@ const toSummary = (r: any): Summary => ({
   id: r.id,
   subject: r.subject,
   title: r.title,
-  body: r.body,
+  blocks: readBlocks(r.blocks, r.body ?? ""),
+  body: r.body ?? "",
 });
 
 export function supabaseStore(db: SupabaseClient): Store {
@@ -86,16 +91,14 @@ export function supabaseStore(db: SupabaseClient): Store {
       return ((rows ?? []) as any[]).map(toQuestion);
     },
     async addSummary(item) {
-      const row = check(
-        await db.from("summaries").insert({ subject: item.subject, title: item.title, body: item.body }).select().single(),
-      );
+      const row = check(await db.from("summaries").insert(withBody(item)).select().single());
       return toSummary(row);
     },
     async updateSummary(id, item) {
       const rows = check(
         await db
           .from("summaries")
-          .update({ subject: item.subject, title: item.title, body: item.body })
+          .update(withBody(item))
           .eq("id", id)
           .select("id"),
       ) as any[];
@@ -103,6 +106,30 @@ export function supabaseStore(db: SupabaseClient): Store {
     },
     async deleteSummary(id) {
       check(await db.from("summaries").delete().eq("id", id));
+    },
+    imagesEnabled: true,
+    async uploadImage(file) {
+      const ext = IMAGE_EXT[file.type];
+      if (!ext) throw new Error("JPG, PNG, WEBP, GIF 이미지만 올릴 수 있습니다.");
+      const path = `${crypto.randomUUID()}.${ext}`;
+      const { error } = await db.storage
+        .from(IMAGE_BUCKET)
+        .upload(path, file, { contentType: file.type, cacheControl: "31536000", upsert: false });
+      if (error) throw new Error(`이미지를 올리지 못했습니다: ${error.message}`);
+      return path;
+    },
+    async deleteImages(paths) {
+      if (!paths.length) return;
+      const { error } = await db.storage.from(IMAGE_BUCKET).remove(paths);
+      if (error) throw new Error(`이미지를 지우지 못했습니다: ${error.message}`);
+    },
+    async imageUrls(paths) {
+      if (!paths.length) return {};
+      const { data, error } = await db.storage.from(IMAGE_BUCKET).createSignedUrls(paths, 60 * 60);
+      if (error) throw new Error(`이미지를 불러오지 못했습니다: ${error.message}`);
+      const urls: Record<string, string> = {};
+      for (const d of data ?? []) if (d.path && d.signedUrl) urls[d.path] = d.signedUrl;
+      return urls;
     },
     async subjectCounts() {
       return check(await db.from("subject_counts").select("*").order("subject")) as SubjectCount[];

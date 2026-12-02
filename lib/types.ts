@@ -1,3 +1,5 @@
+import type { Block } from "./blocks.ts";
+
 export type Question = {
   id: string;
   subject: string;
@@ -23,11 +25,12 @@ export type MockResult = {
   createdAt: string;
 };
 
-/** 요약 자료(이론 정리)의 한 항목 */
+/** 요약 자료(이론 정리)의 한 항목. 내용은 글·표·상자·이미지 블록을 순서대로 쌓은 것입니다. */
 export type Summary = {
   id: string;
   subject: string;
   title: string;
-  body: string; // 일반 텍스트, 줄바꿈 그대로 표시
+  blocks: Block[];
+  body: string; // 검색·미리보기용으로 블록 글을 합친 것 (blocksToText)
 };
-export type NewSummary = Omit<Summary, "id">;
+export type NewSummary = { subject: string; title: string; blocks: Block[] };

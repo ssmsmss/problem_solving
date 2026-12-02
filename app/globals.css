@@ -12,6 +12,12 @@
   --good-soft: #e2f4ed;
   --bad: #b3261e;
   --bad-soft: #fcebea;
+  --tip: #0f8a6c;
+  --tip-soft: #e3f6f0;
+  --key: #2f5bd3;
+  --key-soft: #e8eefc;
+  --warn: #b86a00;
+  --warn-soft: #fdf1e0;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
@@ -28,6 +34,12 @@
     --good-soft: #14352c;
     --bad: #ff9a91;
     --bad-soft: #43201f;
+    --tip: #5fd3ac;
+    --tip-soft: #15322b;
+    --key: #9ab4ff;
+    --key-soft: #1f2a4a;
+    --warn: #f3b75c;
+    --warn-soft: #3a2a14;
     color-scheme: dark;
   }
 }
@@ -159,7 +171,67 @@ mark { background: #ffe58a; color: #171a2b; border-radius: 3px; padding: 0 1px; 
 .summary-item[open] > summary { border-bottom: 1px solid var(--line); }
 .summary-item > .question { border: 0; }
 .snippet { color: var(--muted); font-size: 0.9rem; }
-.summary-body { padding: 16px; white-space: pre-wrap; }
+.summary-body { padding: 16px; }
+
+/* 요약 자료 블록 보기 */
+.sb { display: flex; flex-direction: column; gap: 14px; }
+.sb-text { white-space: pre-wrap; }
+.sb-table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; }
+.sb-table { width: 100%; white-space: normal; font-variant-numeric: normal; font-size: 0.92rem; }
+.sb-table th, .sb-table td { padding: 8px 12px; border-bottom: 1px solid var(--line); border-right: 1px solid var(--line); vertical-align: top; min-width: 96px; white-space: pre-wrap; }
+.sb-table th:last-child, .sb-table td:last-child { border-right: 0; }
+.sb-table tbody tr:last-child td { border-bottom: 0; }
+.sb-table th { background: var(--accent); color: var(--accent-ink); font-weight: 700; text-align: center; }
+.sb-table tbody tr:nth-child(even) td { background: var(--bg); }
+.sb-table th:first-child, .sb-table td:first-child { position: sticky; left: 0; z-index: 1; }
+.sb-table td:first-child { background: var(--surface); font-weight: 600; }
+.sb-table tbody tr:nth-child(even) td:first-child { background: var(--bg); }
+.sb-box { border-left: 4px solid var(--tip); background: var(--tip-soft); border-radius: 0 8px 8px 0; padding: 12px 14px; display: flex; flex-direction: column; gap: 4px; }
+.sb-box.key { border-color: var(--key); background: var(--key-soft); }
+.sb-box.warn { border-color: var(--warn); background: var(--warn-soft); }
+.sb-box-title { font-weight: 700; display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; }
+.sb-box-kind { font-size: 0.8rem; font-weight: 800; color: var(--tip); }
+.sb-box.key .sb-box-kind { color: var(--key); }
+.sb-box.warn .sb-box-kind { color: var(--warn); }
+.sb-figure { margin: 0; display: flex; flex-direction: column; gap: 6px; align-items: center; }
+.sb-image-btn { padding: 0; border: 1px solid var(--line); border-radius: 8px; background: #fff; cursor: zoom-in; max-width: 100%; overflow: hidden; }
+.sb-image-btn img { display: block; max-width: 100%; max-height: 70vh; height: auto; object-fit: contain; }
+.sb-figure figcaption { font-size: 0.85rem; color: var(--muted); text-align: center; }
+.sb-image-missing { padding: 24px; border: 1px dashed var(--line); border-radius: 8px; width: 100%; text-align: center; }
+
+/* 이미지 크게 보기 */
+.lightbox { position: fixed; inset: 0; z-index: 50; background: rgba(10, 12, 20, 0.92); display: flex; flex-direction: column; color: #fff; }
+.lightbox-bar, .lightbox-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px; }
+.lightbox-foot { justify-content: center; padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
+.lightbox-foot p { flex: 1; text-align: center; font-size: 0.9rem; }
+.lightbox .btn { background: rgba(255, 255, 255, 0.12); border-color: rgba(255, 255, 255, 0.25); color: #fff; }
+.lightbox-stage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 0 8px; overflow: hidden; }
+.lightbox-stage img { max-width: 100%; max-height: 100%; object-fit: contain; background: #fff; }
+.lightbox-stage.zoom { display: block; overflow: auto; text-align: center; }
+.lightbox-stage.zoom img { max-width: none; max-height: none; }
+
+/* 요약 자료 블록 편집 */
+.stack-sm { display: flex; flex-direction: column; gap: 8px; }
+.field-label { font-weight: 600; }
+.block-editor { gap: 12px; }
+.block-card { border: 1px solid var(--line); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 8px; background: var(--bg); }
+.block-head { display: flex; align-items: center; justify-content: space-between; }
+.block-tools { display: flex; gap: 4px; }
+.icon-btn { width: 34px; height: 34px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); }
+.icon-btn:disabled { opacity: 0.4; }
+.box-kinds { display: flex; gap: 6px; }
+.box-chip[aria-checked="true"] { color: #fff; border-color: transparent; background: var(--tip); }
+.box-chip.key[aria-checked="true"] { background: var(--key); }
+.box-chip.warn[aria-checked="true"] { background: var(--warn); }
+.table-edit-wrap { overflow-x: auto; }
+.table-edit { border-collapse: separate; border-spacing: 4px; white-space: normal; }
+.table-edit td { padding: 0; border: 0; min-width: 120px; }
+.table-edit textarea { padding: 6px 8px; resize: vertical; min-height: 36px; }
+.table-edit tr.head textarea { font-weight: 700; border-color: var(--accent); background: var(--accent-soft); }
+.table-tools .hint-left { margin-right: auto; }
+.image-edit { display: flex; flex-direction: column; gap: 8px; }
+.image-edit img { max-width: 100%; max-height: 240px; object-fit: contain; align-self: flex-start; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
+.block-add { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .admin-item { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; padding: 14px 16px; }
 .admin-item[aria-current="true"] { border-color: var(--accent); }
 
@@ -172,4 +244,6 @@ mark { background: #ffe58a; color: #171a2b; border-radius: 3px; padding: 0 1px; 
   .nav-link { font-size: 0.72rem; padding: 8px 2px; white-space: nowrap; letter-spacing: -0.02em; }
   .main { padding: 20px 16px 96px; }
   .hint { display: none; }
+  .sb-table th, .sb-table td { padding: 6px 8px; min-width: 80px; }
+  .table-edit td { min-width: 100px; }
 }
