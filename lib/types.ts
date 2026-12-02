@@ -23,14 +23,11 @@ export type MockResult = {
   createdAt: string;
 };
 
-/** 요약 자료의 한 항목 (# 제목 하나) */
+/** 요약 자료(이론 정리)의 한 항목 */
 export type Summary = {
   id: string;
   subject: string;
-  source: string; // 자료 이름. 같은 과목·자료 이름으로 다시 올리면 통째로 교체
   title: string;
-  body: string;
-  sortOrder: number;
+  body: string; // 일반 텍스트, 줄바꿈 그대로 표시
 };
 export type NewSummary = Omit<Summary, "id">;
-export type SummarySource = { subject: string; source: string; count: number };

@@ -160,10 +160,8 @@ mark { background: #ffe58a; color: #171a2b; border-radius: 3px; padding: 0 1px; 
 .summary-item > .question { border: 0; }
 .snippet { color: var(--muted); font-size: 0.9rem; }
 .summary-body { padding: 16px; white-space: pre-wrap; }
-.grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
-.example { white-space: pre-wrap; background: var(--bg); border-radius: 8px; padding: 12px; margin: 12px 0; font-size: 0.85rem; }
-.preview-list { list-style: decimal; padding-left: 24px; }
-code { background: var(--accent-soft); border-radius: 4px; padding: 0 4px; }
+.admin-item { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; padding: 14px 16px; }
+.admin-item[aria-current="true"] { border-color: var(--accent); }
 
 @media (max-width: 720px) {
   .shell { display: block; }

@@ -8,7 +8,6 @@ import type {
   SubjectCount,
   SubjectStat,
   Summary,
-  SummarySource,
   WrongItem,
 } from "./types.ts";
 import { demoStore } from "./store-demo.ts";
@@ -36,10 +35,9 @@ export interface Store {
   /** 빈 검색어는 전체 목록 (과목 필터만 적용) */
   searchSummaries(query: string, subject: string | null): Promise<Summary[]>;
   searchQuestions(query: string): Promise<Question[]>;
-  summarySources(): Promise<SummarySource[]>;
-  /** 같은 과목·자료 이름의 기존 항목을 지우고 새로 저장 */
-  replaceSummaries(subject: string, source: string, items: NewSummary[]): Promise<number>;
-  deleteSummaries(subject: string, source: string): Promise<void>;
+  addSummary(item: NewSummary): Promise<Summary>;
+  updateSummary(id: string, item: NewSummary): Promise<void>;
+  deleteSummary(id: string): Promise<void>;
 }
 
 export const store: Store = supabase ? supabaseStore(supabase) : demoStore();

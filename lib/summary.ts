@@ -1,65 +1,22 @@
 import type { NewSummary, Question, Summary } from "./types.ts";
 
-export type Section = { title: string; body: string };
+export const LIMITS = { subject: 100, title: 200, body: 20000 } as const;
 
-const HEADING = /^(#{1,4})\s+(.+?)\s*#*\s*$/;
-export const MAX_BODY = 20000;
-
-/**
- * 마크다운이나 일반 텍스트를 '#' 제목 기준으로 나눕니다.
- * 제목은 상위 제목과 이어 붙여 "정규화 > 제1정규형"처럼 만듭니다.
- * 첫 제목 앞의 글이나 제목이 없는 글은 fallbackTitle 항목이 됩니다.
- */
-export function splitSections(text: string, fallbackTitle: string): Section[] {
-  const lines = text.replace(/^﻿/, "").replace(/\r\n?/g, "\n").split("\n");
-  const sections: Section[] = [];
-  const path: string[] = [];
-  let title = fallbackTitle.trim() || "요약";
-  let buf: string[] = [];
-  let inCode = false;
-
-  const flush = () => {
-    const body = buf.join("\n").replace(/^\n+|\s+$/g, "");
-    if (body) sections.push({ title, body });
-    buf = [];
+/** 앞뒤 공백을 정리하고 빈 칸·길이를 확인합니다. 오류가 없으면 errors 가 빈 배열입니다. */
+export function checkSummary(input: NewSummary): { item: NewSummary; errors: string[] } {
+  const item = {
+    subject: input.subject.trim(),
+    title: input.title.trim(),
+    body: input.body.replace(/\s+$/, "").replace(/^\n+/, ""), // 앞의 빈 줄과 끝 공백만 정리
   };
-
-  for (const line of lines) {
-    if (/^\s*```/.test(line)) inCode = !inCode;
-    const m = inCode ? null : HEADING.exec(line);
-    if (!m) {
-      buf.push(line);
-      continue;
-    }
-    flush();
-    const level = m[1].length;
-    path.length = Math.min(path.length, level - 1);
-    while (path.length < level - 1) path.push("");
-    path.push(m[2]);
-    title = path.filter(Boolean).join(" > ");
-  }
-  flush();
-  return sections;
-}
-
-/** 등록 전 확인: 같은 제목이 겹치면 번호를 붙이고, 너무 긴 항목은 오류로 알립니다. */
-export function toSummaries(subject: string, source: string, sections: Section[]) {
   const errors: string[] = [];
-  const summaries: NewSummary[] = [];
-  const seen = new Map<string, number>();
-  if (!subject.trim()) errors.push("과목을 입력하세요.");
-  if (!source.trim()) errors.push("자료 이름을 입력하세요.");
-  sections.forEach((s, i) => {
-    const n = (seen.get(s.title) ?? 0) + 1;
-    seen.set(s.title, n);
-    const title = n > 1 ? `${s.title} (${n})` : s.title;
-    if (s.body.length > MAX_BODY) {
-      errors.push(`'${title}' 항목이 ${MAX_BODY.toLocaleString()}자를 넘습니다. 중간에 # 제목을 넣어 나눠 주세요.`);
-      return;
-    }
-    summaries.push({ subject: subject.trim(), source: source.trim(), title, body: s.body, sortOrder: i });
-  });
-  return { summaries, errors };
+  if (!item.subject) errors.push("과목을 입력하세요.");
+  if (!item.title) errors.push("제목을 입력하세요.");
+  if (!item.body.trim()) errors.push("내용을 입력하세요.");
+  if (item.subject.length > LIMITS.subject) errors.push(`과목은 ${LIMITS.subject}자까지 쓸 수 있습니다.`);
+  if (item.title.length > LIMITS.title) errors.push(`제목은 ${LIMITS.title}자까지 쓸 수 있습니다.`);
+  if (item.body.length > LIMITS.body) errors.push(`내용은 ${LIMITS.body.toLocaleString()}자까지 쓸 수 있습니다. 두 항목으로 나눠 주세요.`);
+  return { item, errors };
 }
 
 /** 검색어를 공백으로 나눕니다. 모든 단어가 들어간 항목만 찾습니다. */
@@ -76,15 +33,10 @@ const includesAll = (text: string, terms: string[]) => {
 export function matchSummaries(all: Summary[], query: string, subject: string | null): Summary[] {
   const terms = splitTerms(query);
   const titleHits = (s: Summary) => terms.filter((t) => s.title.toLowerCase().includes(t)).length;
+  // 같은 순위 안에서는 등록 순서를 유지합니다 (Array.prototype.sort 는 안정 정렬).
   return all
     .filter((s) => (!subject || s.subject === subject) && includesAll(`${s.title}\n${s.body}`, terms))
-    .sort(
-      (a, b) =>
-        titleHits(b) - titleHits(a) ||
-        a.subject.localeCompare(b.subject, "ko") ||
-        a.source.localeCompare(b.source, "ko") ||
-        a.sortOrder - b.sortOrder,
-    )
+    .sort((a, b) => titleHits(b) - titleHits(a) || a.subject.localeCompare(b.subject, "ko"))
     .slice(0, terms.length ? 100 : 1000);
 }
 

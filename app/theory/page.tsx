@@ -97,9 +97,7 @@ function TheoryPage() {
           <strong>
             <Marked text={s.title} terms={shownTerms} />
           </strong>
-          <span className="muted small">
-            {s.subject} · {s.source}
-          </span>
+          <span className="muted small">{s.subject}</span>
           {withSnippet && opened !== s.id && (
             <span className="snippet">
               <Marked text={snippet(s.body, shownTerms)} terms={shownTerms} />

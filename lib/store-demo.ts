@@ -3,7 +3,7 @@ import { SAMPLE_SUMMARIES } from "./sample-summaries.ts";
 import { SAMPLE_QUESTIONS } from "./sample.ts";
 import { matchQuestions, matchSummaries } from "./summary.ts";
 import type { Store } from "./store.ts";
-import type { Answer, MockResult, Mode, Question, SubjectStat, Summary, SummarySource, WrongItem } from "./types.ts";
+import type { Answer, MockResult, Mode, Question, SubjectStat, Summary, WrongItem } from "./types.ts";
 
 type Saved = {
   questions: Question[];
@@ -12,11 +12,11 @@ type Saved = {
   bookmarks: string[]; // 최근에 추가한 것이 앞
   memos: Record<string, string>;
   extras: Record<string, string>;
-  summaries: Summary[];
+  summaries?: Summary[]; // 아직 고친 적이 없으면 비어 있고 예시 자료를 보여 줌
 };
 
 const KEY = "quiz-demo-v1";
-const empty = (): Saved => ({ questions: [], attempts: [], mocks: [], bookmarks: [], memos: {}, extras: {}, summaries: [] });
+const empty = (): Saved => ({ questions: [], attempts: [], mocks: [], bookmarks: [], memos: {}, extras: {} });
 
 /** Supabase 설정 전에 화면을 확인하기 위한 브라우저 저장소 구현 */
 export function demoStore(): Store {
@@ -48,8 +48,16 @@ export function demoStore(): Store {
   // 직접 올린 문제가 있으면 예시 문제 대신 사용
   const bank = (data = load()) => (data.questions.length ? data.questions : SAMPLE_QUESTIONS);
 
-  // 직접 올린 요약 자료가 있으면 예시 대신 사용
-  const notes = (data = load()) => (data.summaries.length ? data.summaries : SAMPLE_SUMMARIES);
+  // 처음 고칠 때 예시 자료를 복사해 두고, 그 뒤로는 저장된 목록을 씁니다.
+  const notes = (data = load()) => data.summaries ?? SAMPLE_SUMMARIES;
+  const saveNotes = (data: Saved, summaries: Summary[]) => {
+    if (!save({ ...data, summaries })) throw new Error("브라우저 저장 공간에 쓸 수 없습니다.");
+  };
+  const findNote = (list: Summary[], id: string) => {
+    const i = list.findIndex((s) => s.id === id);
+    if (i === -1) throw new Error("항목을 찾지 못했습니다. 이미 삭제되었는지 확인하세요.");
+    return i;
+  };
 
   return {
     async searchSummaries(query, subject) {
@@ -58,29 +66,23 @@ export function demoStore(): Store {
     async searchQuestions(query) {
       return matchQuestions(bank(), query);
     },
-    async summarySources() {
-      const counts = new Map<string, SummarySource>();
-      for (const s of load().summaries) {
-        const key = JSON.stringify([s.subject, s.source]);
-        const row = counts.get(key) ?? { subject: s.subject, source: s.source, count: 0 };
-        row.count += 1;
-        counts.set(key, row);
-      }
-      return [...counts.values()].sort(
-        (a, b) => a.subject.localeCompare(b.subject, "ko") || a.source.localeCompare(b.source, "ko"),
-      );
-    },
-    async replaceSummaries(subject, source, items) {
+    async addSummary(item) {
       const data = load();
-      const rest = data.summaries.filter((s) => !(s.subject === subject && s.source === source));
-      const stamp = Date.now();
-      const added = items.map((s, i) => ({ ...s, subject, source, id: `local-summary-${stamp}-${i}` }));
-      if (!save({ ...data, summaries: [...rest, ...added] })) throw new Error("브라우저 저장 공간에 쓸 수 없습니다.");
-      return added.length;
+      const added = { ...item, id: `local-summary-${Date.now()}-${Math.random().toString(36).slice(2, 8)}` };
+      saveNotes(data, [...notes(data), added]);
+      return added;
     },
-    async deleteSummaries(subject, source) {
+    async updateSummary(id, item) {
       const data = load();
-      save({ ...data, summaries: data.summaries.filter((s) => !(s.subject === subject && s.source === source)) });
+      const list = [...notes(data)];
+      list[findNote(list, id)] = { ...item, id };
+      saveNotes(data, list);
+    },
+    async deleteSummary(id) {
+      const data = load();
+      const list = notes(data);
+      findNote(list, id);
+      saveNotes(data, list.filter((s) => s.id !== id));
     },
     async bookmarkIds() {
       return load().bookmarks;

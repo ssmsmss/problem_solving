@@ -1,55 +1,66 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type ChangeEvent } from "react";
+import { useState } from "react";
 import { Gate } from "@/components/Gate";
 import { useAuth } from "@/components/Providers";
 import { errorText, LoadState, useLoad } from "@/components/useLoad";
-import { decodeText } from "@/lib/import";
 import { store } from "@/lib/store";
-import { splitSections, toSummaries } from "@/lib/summary";
+import { checkSummary, LIMITS } from "@/lib/summary";
+import type { NewSummary, Summary } from "@/lib/types";
 
-const EXAMPLE = `# 정규화
-중복을 줄이기 위해 테이블을 나누는 과정입니다.
-## 제1정규형
-모든 값이 더 나눌 수 없는 하나의 값(원자값)입니다.
-## 제2정규형
-부분 함수 종속을 없앱니다.`;
+const EMPTY: NewSummary = { subject: "", title: "", body: "" };
 
 function SummaryAdmin() {
   const { isAdmin } = useAuth();
-  const sources = useLoad(() => store.summarySources());
-  const [subject, setSubject] = useState("");
-  const [source, setSource] = useState("");
-  const [text, setText] = useState("");
+  const list = useLoad(() => store.searchSummaries("", null));
+  const [form, setForm] = useState<NewSummary>(EMPTY);
+  const [editing, setEditing] = useState<Summary | null>(null);
+  const [errors, setErrors] = useState<string[]>([]);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const [filter, setFilter] = useState("");
   if (!isAdmin) return <p className="panel">관리자 계정만 요약 자료를 등록할 수 있습니다.</p>;
 
-  const sections = text.trim() ? splitSections(text, source || "요약") : [];
-  const parsed = text.trim() ? toSummaries(subject, source, sections) : null;
-  const noHeading = text.trim() !== "" && !/^#{1,4}\s/m.test(text);
-  const existing = sources.data?.find((s) => s.subject === subject.trim() && s.source === source.trim());
-  const subjects = [...new Set((sources.data ?? []).map((s) => s.subject))];
+  const items = list.data ?? [];
+  const subjects = [...new Set(items.map((s) => s.subject))].sort((a, b) => a.localeCompare(b, "ko"));
+  const active = subjects.includes(filter) ? filter : "";
+  const shown = items.filter((s) => !active || s.subject === active);
+  const dirty = editing
+    ? form.subject !== editing.subject || form.title !== editing.title || form.body !== editing.body
+    : form.title !== "" || form.body !== "";
 
-  const readFile = async (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setText(decodeText(await file.arrayBuffer()));
-    if (!source.trim()) setSource(file.name.replace(/\.[^.]+$/, ""));
+  const set = (key: keyof NewSummary) => (value: string) => {
+    setForm((f) => ({ ...f, [key]: value }));
+    setErrors([]);
     setMessage("");
-    e.target.value = "";
+  };
+
+  // 저장하거나 취소한 뒤에는 과목만 남겨 같은 과목으로 이어서 추가하기 쉽게 합니다.
+  const reset = () => {
+    setForm((f) => ({ ...EMPTY, subject: f.subject }));
+    setEditing(null);
+    setErrors([]);
   };
 
   const save = async () => {
-    if (!parsed || parsed.errors.length) return;
+    const { item, errors: found } = checkSummary(form);
+    if (found.length) {
+      setErrors(found);
+      return;
+    }
     setBusy(true);
     setMessage("");
     try {
-      const count = await store.replaceSummaries(subject.trim(), source.trim(), parsed.summaries);
-      setText("");
-      setMessage(`'${source.trim()}' ${count}개 항목을 저장했습니다.`);
-      sources.reload();
+      if (editing) {
+        await store.updateSummary(editing.id, item);
+        setMessage(`'${item.title}' 항목을 고쳤습니다.`);
+      } else {
+        await store.addSummary(item);
+        setMessage(`'${item.title}' 항목을 추가했습니다. 같은 과목으로 이어서 추가할 수 있습니다.`);
+      }
+      reset();
+      list.reload();
     } catch (e) {
       setMessage(`저장하지 못했습니다. ${errorText(e)}`);
     } finally {
@@ -57,12 +68,22 @@ function SummaryAdmin() {
     }
   };
 
-  const remove = async (s: string, src: string) => {
-    if (!window.confirm(`[${s}] '${src}' 자료를 모두 삭제할까요? 되돌릴 수 없습니다.`)) return;
+  const startEdit = (s: Summary) => {
+    if (dirty && !window.confirm("작성 중인 내용이 있습니다. 버리고 이 항목을 고칠까요?")) return;
+    setEditing(s);
+    setForm({ subject: s.subject, title: s.title, body: s.body });
+    setErrors([]);
+    setMessage("");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const remove = async (s: Summary) => {
+    if (!window.confirm(`'${s.title}' 항목을 삭제할까요? 되돌릴 수 없습니다.`)) return;
     try {
-      await store.deleteSummaries(s, src);
-      setMessage(`'${src}' 자료를 삭제했습니다.`);
-      sources.reload();
+      await store.deleteSummary(s.id);
+      if (editing?.id === s.id) reset();
+      setMessage(`'${s.title}' 항목을 삭제했습니다.`);
+      list.reload();
     } catch (e) {
       setMessage(`삭제하지 못했습니다. ${errorText(e)}`);
     }
@@ -73,90 +94,79 @@ function SummaryAdmin() {
       <header className="row">
         <div>
           <h1>요약 자료 등록</h1>
-          <p className="muted">
-            텍스트(.txt)나 마크다운(.md) 파일을 고르거나 내용을 붙여넣으세요. <code>#</code>으로 시작하는 줄을 제목으로 삼아
-            항목을 나눕니다. 같은 과목·자료 이름으로 다시 올리면 기존 내용을 통째로 바꿉니다.
-          </p>
+          <p className="muted">과목, 제목, 내용을 적어 한 항목씩 추가합니다. 내용은 쓴 그대로(줄바꿈 포함) 보입니다.</p>
         </div>
         <Link href="/theory" className="btn">
           이론 검색으로
         </Link>
       </header>
 
-      <details className="panel">
-        <summary>작성 예시 보기</summary>
-        <pre className="example">{EXAMPLE}</pre>
-        <p className="muted small">
-          한글·워드·PDF 자료는 내용을 복사해 붙여넣고, 나누고 싶은 제목 앞에 <code># </code>(하위 제목은{" "}
-          <code>## </code>)을 붙이면 됩니다. 제목이 없으면 자료 전체가 한 항목으로 저장됩니다.
-        </p>
-      </details>
-
-      <div className="grid-2">
+      <form
+        className="panel stack"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void save();
+        }}
+      >
+        <h2>{editing ? "항목 고치기" : "새 항목 추가"}</h2>
         <label htmlFor="subject">
           과목
-          <input id="subject" list="subject-list" value={subject} onChange={(e) => setSubject(e.target.value)} />
+          <input
+            id="subject"
+            list="subject-list"
+            maxLength={LIMITS.subject}
+            placeholder="예: 데이터 이해"
+            value={form.subject}
+            onChange={(e) => set("subject")(e.target.value)}
+          />
           <datalist id="subject-list">
             {subjects.map((s) => (
               <option key={s} value={s} />
             ))}
           </datalist>
         </label>
-        <label htmlFor="source">
-          자료 이름
+        <label htmlFor="title">
+          제목
           <input
-            id="source"
-            placeholder="예: 1과목 요약"
-            value={source}
-            onChange={(e) => setSource(e.target.value)}
+            id="title"
+            maxLength={LIMITS.title}
+            placeholder="예: DIKW 피라미드"
+            value={form.title}
+            onChange={(e) => set("title")(e.target.value)}
           />
         </label>
-      </div>
-      <label htmlFor="file">
-        파일
-        <input id="file" type="file" accept=".md,.markdown,.txt" onChange={readFile} />
-      </label>
-      <label htmlFor="paste">
-        붙여넣기
-        <textarea id="paste" rows={12} value={text} onChange={(e) => setText(e.target.value)} />
-      </label>
-
-      {parsed && (
-        <div className="panel stack">
-          <p>
-            나뉜 항목 <strong>{parsed.summaries.length}개</strong>
-            {parsed.errors.length > 0 && <>, 확인할 것 {parsed.errors.length}건</>}
-          </p>
-          {noHeading && <p className="muted">제목(#)이 없어 한 항목으로 저장됩니다.</p>}
-          {existing && (
-            <p className="error">
-              같은 이름의 자료가 이미 있습니다. 저장하면 기존 {existing.count}개 항목이 지워지고 새 내용으로 바뀝니다.
-            </p>
-          )}
-          {parsed.errors.length > 0 && (
-            <ul className="error">
-              {parsed.errors.map((err) => (
-                <li key={err}>{err}</li>
-              ))}
-            </ul>
-          )}
-          <ol className="preview-list">
-            {parsed.summaries.slice(0, 15).map((s) => (
-              <li key={s.title}>
-                {s.title} <span className="muted small num">({s.body.length.toLocaleString()}자)</span>
-              </li>
+        <label htmlFor="body">
+          내용
+          <textarea
+            id="body"
+            rows={12}
+            placeholder={"예:\n데이터 → 정보 → 지식 → 지혜 순으로 의미가 깊어진다.\n- 데이터: 가공하지 않은 사실"}
+            value={form.body}
+            onChange={(e) => set("body")(e.target.value)}
+          />
+          <span className="muted small num">
+            {form.body.length.toLocaleString()} / {LIMITS.body.toLocaleString()}자
+          </span>
+        </label>
+        {errors.length > 0 && (
+          <ul className="error" role="alert">
+            {errors.map((err) => (
+              <li key={err}>{err}</li>
             ))}
-            {parsed.summaries.length > 15 && <li className="muted">외 {parsed.summaries.length - 15}개</li>}
-          </ol>
-          <button
-            className="btn primary"
-            disabled={busy || parsed.errors.length > 0 || !parsed.summaries.length}
-            onClick={save}
-          >
-            {existing ? "바꿔서 저장하기" : "저장하기"}
+          </ul>
+        )}
+        <div className="actions">
+          {editing && (
+            <button type="button" className="btn ghost" onClick={reset}>
+              취소
+            </button>
+          )}
+          <button type="submit" className="btn primary" disabled={busy}>
+            {editing ? "고친 내용 저장" : "추가하기"}
           </button>
         </div>
-      )}
+      </form>
+
       {message && (
         <p className="panel" role="status">
           {message}
@@ -164,38 +174,45 @@ function SummaryAdmin() {
       )}
 
       <section className="stack">
-        <h2>등록된 자료</h2>
-        {!sources.data ? (
-          <LoadState error={sources.error} retry={sources.reload} />
-        ) : !sources.data.length ? (
-          <p className="muted">아직 올린 자료가 없습니다.</p>
+        <h2>
+          등록된 항목 <span className="muted num">{items.length}개</span>
+        </h2>
+        {!list.data ? (
+          <LoadState error={list.error} retry={list.reload} />
+        ) : !items.length ? (
+          <p className="muted">아직 등록한 항목이 없습니다.</p>
         ) : (
-          <div className="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>과목</th>
-                  <th>자료 이름</th>
-                  <th>항목</th>
-                  <th />
-                </tr>
-              </thead>
-              <tbody>
-                {sources.data.map((s) => (
-                  <tr key={`${s.subject}\u0000${s.source}`}>
-                    <td>{s.subject}</td>
-                    <td>{s.source}</td>
-                    <td className="num">{s.count}</td>
-                    <td>
-                      <button className="btn ghost" onClick={() => remove(s.subject, s.source)}>
-                        삭제
-                      </button>
-                    </td>
-                  </tr>
+          <>
+            {subjects.length > 1 && (
+              <div className="chips">
+                {["", ...subjects].map((s) => (
+                  <button key={s} className="chip" aria-pressed={active === s} onClick={() => setFilter(s)}>
+                    {s || "전체"} {s ? items.filter((x) => x.subject === s).length : items.length}
+                  </button>
                 ))}
-              </tbody>
-            </table>
-          </div>
+              </div>
+            )}
+            <ul className="summary-list">
+              {shown.map((s) => (
+                <li key={s.id} className="panel admin-item" aria-current={editing?.id === s.id ? "true" : undefined}>
+                  <div>
+                    <strong>{s.title}</strong>
+                    <p className="muted small">
+                      {s.subject} · {s.body.length.toLocaleString()}자
+                    </p>
+                  </div>
+                  <div className="actions">
+                    <button className="btn" onClick={() => startEdit(s)}>
+                      수정
+                    </button>
+                    <button className="btn ghost" onClick={() => remove(s)}>
+                      삭제
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </>
         )}
       </section>
     </div>
