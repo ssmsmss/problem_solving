@@ -1,4 +1,15 @@
-import type { Answer, MockResult, Mode, NewQuestion, Question, SubjectCount, SubjectStat, WrongItem } from "./types.ts";
+import type {
+  Answer,
+  MockResult,
+  Mode,
+  NewQuestion,
+  NewSummary,
+  Question,
+  SubjectCount,
+  SubjectStat,
+  Summary,
+  WrongItem,
+} from "./types.ts";
 import { demoStore } from "./store-demo.ts";
 import { supabaseStore } from "./store-supabase.ts";
 import { supabase } from "./supabase.ts";
@@ -21,6 +32,12 @@ export interface Store {
   saveMemo(questionId: string, body: string): Promise<void>;
   getExtra(questionId: string): Promise<string>;
   saveExtra(questionId: string, body: string): Promise<void>;
+  /** 빈 검색어는 전체 목록 (과목 필터만 적용) */
+  searchSummaries(query: string, subject: string | null): Promise<Summary[]>;
+  searchQuestions(query: string): Promise<Question[]>;
+  addSummary(item: NewSummary): Promise<Summary>;
+  updateSummary(id: string, item: NewSummary): Promise<void>;
+  deleteSummary(id: string): Promise<void>;
 }
 
 export const store: Store = supabase ? supabaseStore(supabase) : demoStore();

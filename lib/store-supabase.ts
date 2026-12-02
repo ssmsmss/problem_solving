@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Store } from "./store.ts";
-import type { MockResult, Question, SubjectCount, SubjectStat, WrongItem } from "./types.ts";
+import type { MockResult, Question, SubjectCount, SubjectStat, Summary, WrongItem } from "./types.ts";
 
 const PAGE = 1000; // Data API 가 한 번에 돌려주는 기본 최대 행 수
 
@@ -17,6 +17,13 @@ const toQuestion = (r: any): Question => ({
   choices: r.choices,
   answer: r.answer,
   explanation: r.explanation,
+});
+
+const toSummary = (r: any): Summary => ({
+  id: r.id,
+  subject: r.subject,
+  title: r.title,
+  body: r.body,
 });
 
 export function supabaseStore(db: SupabaseClient): Store {
@@ -70,6 +77,33 @@ export function supabaseStore(db: SupabaseClient): Store {
     saveMemo: (questionId, body) => putText("memos", "user_id,question_id", questionId, body),
     getExtra: (questionId) => getText("extra_explanations", questionId),
     saveExtra: (questionId, body) => putText("extra_explanations", "question_id", questionId, body),
+    async searchSummaries(query, subject) {
+      const rows = check(await db.rpc("search_summaries", { p_query: query, p_subject: subject }));
+      return ((rows ?? []) as any[]).map(toSummary);
+    },
+    async searchQuestions(query) {
+      const rows = check(await db.rpc("search_questions", { p_query: query }));
+      return ((rows ?? []) as any[]).map(toQuestion);
+    },
+    async addSummary(item) {
+      const row = check(
+        await db.from("summaries").insert({ subject: item.subject, title: item.title, body: item.body }).select().single(),
+      );
+      return toSummary(row);
+    },
+    async updateSummary(id, item) {
+      const rows = check(
+        await db
+          .from("summaries")
+          .update({ subject: item.subject, title: item.title, body: item.body })
+          .eq("id", id)
+          .select("id"),
+      ) as any[];
+      if (!rows?.length) throw new Error("항목을 찾지 못했습니다. 이미 삭제되었는지 확인하세요.");
+    },
+    async deleteSummary(id) {
+      check(await db.from("summaries").delete().eq("id", id));
+    },
     async subjectCounts() {
       return check(await db.from("subject_counts").select("*").order("subject")) as SubjectCount[];
     },

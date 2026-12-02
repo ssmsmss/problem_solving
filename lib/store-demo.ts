@@ -1,7 +1,9 @@
 import { shuffle, summarize } from "./quiz.ts";
+import { SAMPLE_SUMMARIES } from "./sample-summaries.ts";
 import { SAMPLE_QUESTIONS } from "./sample.ts";
+import { matchQuestions, matchSummaries } from "./summary.ts";
 import type { Store } from "./store.ts";
-import type { Answer, MockResult, Mode, Question, SubjectStat, WrongItem } from "./types.ts";
+import type { Answer, MockResult, Mode, Question, SubjectStat, Summary, WrongItem } from "./types.ts";
 
 type Saved = {
   questions: Question[];
@@ -10,6 +12,7 @@ type Saved = {
   bookmarks: string[]; // 최근에 추가한 것이 앞
   memos: Record<string, string>;
   extras: Record<string, string>;
+  summaries?: Summary[]; // 아직 고친 적이 없으면 비어 있고 예시 자료를 보여 줌
 };
 
 const KEY = "quiz-demo-v1";
@@ -45,7 +48,42 @@ export function demoStore(): Store {
   // 직접 올린 문제가 있으면 예시 문제 대신 사용
   const bank = (data = load()) => (data.questions.length ? data.questions : SAMPLE_QUESTIONS);
 
+  // 처음 고칠 때 예시 자료를 복사해 두고, 그 뒤로는 저장된 목록을 씁니다.
+  const notes = (data = load()) => data.summaries ?? SAMPLE_SUMMARIES;
+  const saveNotes = (data: Saved, summaries: Summary[]) => {
+    if (!save({ ...data, summaries })) throw new Error("브라우저 저장 공간에 쓸 수 없습니다.");
+  };
+  const findNote = (list: Summary[], id: string) => {
+    const i = list.findIndex((s) => s.id === id);
+    if (i === -1) throw new Error("항목을 찾지 못했습니다. 이미 삭제되었는지 확인하세요.");
+    return i;
+  };
+
   return {
+    async searchSummaries(query, subject) {
+      return matchSummaries(notes(), query, subject);
+    },
+    async searchQuestions(query) {
+      return matchQuestions(bank(), query);
+    },
+    async addSummary(item) {
+      const data = load();
+      const added = { ...item, id: `local-summary-${Date.now()}-${Math.random().toString(36).slice(2, 8)}` };
+      saveNotes(data, [...notes(data), added]);
+      return added;
+    },
+    async updateSummary(id, item) {
+      const data = load();
+      const list = [...notes(data)];
+      list[findNote(list, id)] = { ...item, id };
+      saveNotes(data, list);
+    },
+    async deleteSummary(id) {
+      const data = load();
+      const list = notes(data);
+      findNote(list, id);
+      saveNotes(data, list.filter((s) => s.id !== id));
+    },
     async bookmarkIds() {
       return load().bookmarks;
     },

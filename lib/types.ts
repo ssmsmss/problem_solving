@@ -22,3 +22,12 @@ export type MockResult = {
   bySubject: SubjectStat[];
   createdAt: string;
 };
+
+/** 요약 자료(이론 정리)의 한 항목 */
+export type Summary = {
+  id: string;
+  subject: string;
+  title: string;
+  body: string; // 일반 텍스트, 줄바꿈 그대로 표시
+};
+export type NewSummary = Omit<Summary, "id">;

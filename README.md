@@ -10,7 +10,9 @@
 | 북마크 | 표시한 문제만 모아 과목별로 다시 풀기 |
 | 메모와 추가 해설 | 채점 후 표시. 메모는 본인만 보며 자동 저장, 추가 해설은 관리자가 작성하고 모두 조회 |
 | 학습 통계 | 과목별 정답률, 보완할 과목, 모의고사 기록 |
+| 이론 검색 | 요약 자료와 문제·해설에서 키워드 검색, 찾은 단어 강조 |
 | 문제 등록 | CSV 파일 또는 엑셀 복사·붙여넣기 (관리자) |
+| 요약 자료 등록 | 과목·제목·내용을 적어 한 항목씩 추가, 수정, 삭제 (관리자) |
 
 Supabase 설정값이 없으면 **데모 모드**로 동작합니다. 예시 문제 15개를 사용하고, 기록은 브라우저에만 저장됩니다.
 
@@ -39,7 +41,7 @@ git push -u origin main
 ## 3. Supabase 연결하기
 
 1. [supabase.com](https://supabase.com)에서 프로젝트를 만듭니다.
-2. **SQL Editor**에서 `supabase/migrations/0001_init.sql`을 실행한 다음 `0002_bookmarks_notes.sql`을 실행합니다. 각 파일은 한 번만 실행합니다. 0001을 이미 실행했다면 0002만 실행합니다.
+2. **SQL Editor**에서 `supabase/migrations/` 폴더의 파일을 번호 순서대로(`0001` → `0002` → `0003`) 실행합니다. 각 파일은 한 번만 실행합니다. 이미 실행한 파일은 건너뛰고 새 번호만 실행합니다.
 3. **Project Settings > API Keys**에서 Project URL과 **publishable** 키를 복사합니다.
 4. Vercel 프로젝트의 **Settings > Environment Variables**에 추가한 뒤 **Redeploy**합니다.
 
@@ -73,6 +75,16 @@ select id from auth.users where email = 'you@example.com';
 - 과목·문제·지문·보기가 모두 같은 문제를 다시 올리면 정답과 해설만 갱신됩니다.
 - 문제나 보기 내용을 고쳐서 다시 올리면 **새 문제로 추가**됩니다. 오타 수정과 삭제는 Supabase **Table Editor**의 `questions` 표에서 하세요.
 - 이미지가 들어가는 문제는 아직 지원하지 않습니다.
+
+## 요약 자료 등록과 이론 검색
+
+1. 관리자 계정으로 **요약 자료 등록** 메뉴를 엽니다.
+2. **과목**, **제목**, **내용**을 적고 **추가하기**를 누릅니다. 내용은 일반 텍스트이며 줄바꿈이 그대로 보입니다.
+3. 추가한 뒤에는 과목이 남아 있어 같은 과목의 다음 항목을 바로 적을 수 있습니다.
+4. 아래 **등록된 항목** 목록에서 항목별로 **수정**, **삭제**할 수 있습니다.
+
+- 한 항목은 내용 2만 자까지입니다. 길면 두 항목으로 나눕니다.
+- **이론 검색** 화면에서는 요약 자료와 문제·지문·보기·해설을 함께 찾습니다. 여러 단어를 띄어 쓰면 모두 들어간 항목만 보여 줍니다.
 
 ## 메모와 추가 해설 보관
 
@@ -122,7 +134,7 @@ npm run build
 ## 폴더 구조
 
 ```
-app/                 화면 (홈, solve, mock, wrong, bookmarks, stats, login, admin)
+app/                 화면 (홈, solve, mock, wrong, bookmarks, stats, theory, login, admin, admin/summaries)
 components/          메뉴, 문제 카드, 풀이 진행 등 공통 부품
 lib/                 채점·배분 로직, 파일 읽기, 데이터 저장(Supabase/데모)
 supabase/migrations/ 데이터베이스 구조와 접근 권한
