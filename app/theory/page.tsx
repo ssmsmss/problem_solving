@@ -4,19 +4,14 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Gate } from "@/components/Gate";
 import { useAuth } from "@/components/Providers";
+import { Marked } from "@/components/Marked";
 import { QuestionCard } from "@/components/QuestionCard";
+import { SummaryBlocks } from "@/components/SummaryBlocks";
 import { errorText, LoadState, useLoad } from "@/components/useLoad";
 import { store } from "@/lib/store";
-import { highlight, snippet, splitTerms } from "@/lib/summary";
+import { blockStats } from "@/lib/blocks";
+import { snippet, splitTerms } from "@/lib/summary";
 import type { Question, Summary } from "@/lib/types";
-
-function Marked({ text, terms }: { text: string; terms: string[] }) {
-  return (
-    <>
-      {highlight(text, terms).map((p, i) => (p.hit ? <mark key={i}>{p.text}</mark> : p.text))}
-    </>
-  );
-}
 
 type Result = { query: string; subject: string; summaries: Summary[]; questions: Question[] };
 
@@ -38,13 +33,19 @@ function TheoryPage() {
   const [error, setError] = useState("");
   const [opened, setOpened] = useState<string | null>(null);
   const request = useRef(0);
+  // 주소의 검색어(?q=)를 먼저 읽은 뒤에만 주소를 고칩니다. 읽기 전에 고치면 검색어가 지워집니다.
+  const [urlRead, setUrlRead] = useState(false);
 
-  useEffect(() => setQuery(readQuery()), []);
+  useEffect(() => {
+    setQuery(readQuery());
+    setUrlRead(true);
+  }, []);
 
   const terms = splitTerms(query);
   const key = terms.join(" ");
 
   useEffect(() => {
+    if (!urlRead) return;
     try {
       const url = new URL(window.location.href);
       if (key) url.searchParams.set("q", key);
@@ -73,7 +74,7 @@ function TheoryPage() {
       }
     }, 250);
     return () => clearTimeout(timer);
-  }, [key, subject]);
+  }, [key, subject, urlRead]);
 
   if (!all.data) return <LoadState error={all.error} retry={all.reload} />;
 
@@ -81,6 +82,11 @@ function TheoryPage() {
   const active = subjects.includes(subject) ? subject : "";
   const browse = all.data.filter((s) => !active || s.subject === active);
   const shownTerms = result ? splitTerms(result.query) : [];
+
+  const badges = (s: Summary) => {
+    const { images, tables } = blockStats(s.blocks);
+    return [tables && `표 ${tables}개`, images && `이미지 ${images}장`].filter(Boolean).join(" · ");
+  };
 
   const item = (s: Summary, withSnippet: boolean) => (
     <li key={s.id}>
@@ -97,16 +103,21 @@ function TheoryPage() {
           <strong>
             <Marked text={s.title} terms={shownTerms} />
           </strong>
-          <span className="muted small">{s.subject}</span>
+          <span className="muted small">
+            {s.subject}
+            {badges(s) && ` · ${badges(s)}`}
+          </span>
           {withSnippet && opened !== s.id && (
             <span className="snippet">
               <Marked text={snippet(s.body, shownTerms)} terms={shownTerms} />
             </span>
           )}
         </summary>
-        <div className="summary-body">
-          <Marked text={s.body} terms={shownTerms} />
-        </div>
+        {opened === s.id && (
+          <div className="summary-body">
+            <SummaryBlocks blocks={s.blocks} terms={shownTerms} />
+          </div>
+        )}
       </details>
     </li>
   );

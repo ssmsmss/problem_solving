@@ -38,6 +38,12 @@ export interface Store {
   addSummary(item: NewSummary): Promise<Summary>;
   updateSummary(id: string, item: NewSummary): Promise<void>;
   deleteSummary(id: string): Promise<void>;
+  /** 요약 자료 이미지 (Supabase Storage). 데모 모드에서는 쓰지 않습니다. */
+  imagesEnabled: boolean;
+  uploadImage(file: Blob): Promise<string>;
+  deleteImages(paths: string[]): Promise<void>;
+  /** 보관함 파일 이름 → 잠시 쓸 수 있는 주소 */
+  imageUrls(paths: string[]): Promise<Record<string, string>>;
 }
 
 export const store: Store = supabase ? supabaseStore(supabase) : demoStore();

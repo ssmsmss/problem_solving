@@ -13,7 +13,8 @@
 - 북마크, 북마크 문제풀이, 문제별 메모(사라지지 않아야 함), 해설 보완 작성 → 구현함
 - 문제를 PDF로 한 번에 업로드하고 싶음 (아래 "다음 작업")
 - 요약 자료를 넣어 이론을 검색하고 싶음 → 구현함 (0003 마이그레이션)
-- 요약 자료는 과목·제목·내용 세 칸 텍스트로 한 항목씩 추가 (마크다운·파일 올리기·이미지 자동 정리는 사용자가 원하지 않아 제거함. 분류 칸도 두지 않음)
+- 요약 자료는 과목·제목 + 블록(글·표·상자·이미지)으로 한 항목씩 추가 (마크다운·파일 올리기·이미지 자동 정리는 사용자가 원하지 않아 제거함. 분류 칸도 두지 않음)
+- 요약 자료 이미지: 항목당 최대 5장, 내용 흐름 안 제자리에 크게 표시, 누르면 크게 보기. 상자 종류 TIP·핵심·주의, 글자 굵게는 넣지 않음(단순하게)
 - 이미지가 들어간 문제 등록 희망 (아래 "다음 작업")
 
 ## 현재 상태
@@ -23,18 +24,21 @@
 - 메모와 추가 해설이 있는 문제는 `on delete restrict`로 삭제 차단
 - 홈 화면 설치용 manifest와 아이콘 추가 (오프라인 미지원)
 - 0003 마이그레이션: summaries(subject, title, body, created_at, updated_at), search_summaries/search_questions(공백으로 나눈 모든 단어 포함, position() 부분 일치). 쓰기는 RLS 로 관리자만. 사용자가 아직 실행하지 않아 0003 파일을 직접 고쳤음 (실행한 뒤로는 수정 금지)
-- 화면: app/theory(검색), app/admin/summaries(추가·수정·삭제). 입력 확인은 lib/summary.ts 의 checkSummary
+- 0004 마이그레이션: summaries.blocks(jsonb) 추가, 기존 body 를 글 블록으로 옮김, body 는 검색용 합친 글(lib/blocks.ts blocksToText)로 유지. 블록 수 1~60, 이미지 5장 제한(check). Storage 비공개 버킷 summary-images(5MB, 이미지 형식만) + 조회는 로그인 사용자, 쓰기는 관리자
+- 화면: app/theory(검색, components/SummaryBlocks·Lightbox), app/admin/summaries(components/BlockEditor). 블록 정리·확인·표 붙여넣기는 lib/blocks.ts, 이미지 줄이기는 lib/image-prep.ts. 이미지는 저장 시점에 올리고, 저장 실패 시 올린 파일 삭제, 수정에서 뺀 이미지·삭제 항목 이미지는 보관함에서 삭제
 - GitHub 저장소(ssmsmss/problem_solving) main 에 병합됨. 사용자가 Vercel(problem-solving-pi.vercel.app)에 배포하고 Supabase 연결 진행 중 (0001, 0002 실행 여부와 관리자 지정은 사용자 확인 필요)
 - 설치와 설정 순서는 README.md 참고
 
 ## 검증 범위
-- 확인: `tests/logic.test.ts` 10개 통과 (요약 자료 입력 확인·검색·데모 추가/수정/삭제 포함)
+- 확인: `tests/logic.test.ts` 11개 통과 (블록 정리·확인, 표 붙여넣기, 검색, 데모 추가/수정/삭제·이전 형식 읽기 포함)
 - 확인: 0003 마이그레이션을 로컬 Postgres 16에서 0001, 0002 뒤에 실행. 관리자 추가·수정·삭제, 검색, 일반 사용자 쓰기 차단, 빈 제목 거부, anon 실행 차단 확인
 - 확인: 데모 모드에서 요약 자료 추가·수정·삭제와 이론 검색 화면을 Playwright로 시험 (데스크톱, iPhone 13 폭)
 - 확인: 마이그레이션 SQL(0001, 0002)의 채점, RLS, 권한을 auth 스키마를 흉내 낸 로컬 Postgres 16에서 시험
 - 확인: 데모 모드 화면 흐름을 next/link, next/navigation 대체 코드와 esbuild로 묶어 브라우저에서 시험
 - 확인: `npm ci`, `npm test`, `npm run typecheck`, `npm run build` 통과 (Node 22, Next.js 16.4.6). package-lock.json 커밋, CI는 `npm ci` 사용
-- **미확인: 실제 Supabase에서 0003 실행** (사용자가 SQL Editor에서 실행해야 함)
+- 확인: 0004 를 로컬 Postgres 에서 0003 뒤에 실행 (storage 스키마는 흉내). 기존 항목 이전, 이미지 6장·빈 블록 거부, 보관함 RLS(일반 사용자 조회만) 확인
+- 확인: Supabase 를 흉내 낸 로컬 서버로 블록 편집(엑셀 표 붙여넣기, 상자, 이미지 파일·Ctrl+V), 저장 시 업로드, 검색·강조·크게 보기, 수정 시 뺀 이미지 삭제, 항목 삭제 시 이미지 삭제, 휴대폰 표 가로 스크롤을 Playwright 로 시험
+- **미확인: 실제 Supabase 에서 0003·0004 실행과 Storage 업로드** (사용자가 SQL Editor 에서 실행해야 함)
 
 ## 다음 작업
 1. 이미지 문제 지원 (사용자 답변 대기: 보기에도 그림이 있는지, 한 문제에 몇 장인지). 제안안: Storage 비공개 버킷, questions 에 이미지 칸 추가(0004), CSV '이미지' 열에 파일 이름, 등록 화면에서 파일 함께 선택

@@ -1,7 +1,8 @@
+import { blocksToText, type Block } from "./blocks.ts";
 import type { Summary } from "./types.ts";
 
 // 데모 모드에서 보여 주는 예시 요약 자료입니다. (직접 작성한 짧은 정리이며 교재 내용이 아닙니다.)
-const rows: [subject: string, title: string, body: string][] = [
+const rows: [subject: string, title: string, body: string | Block[]][] = [
   [
     "데이터 이해",
     "DIKW 피라미드",
@@ -20,9 +21,24 @@ const rows: [subject: string, title: string, body: string][] = [
   [
     "데이터 이해",
     "데이터 유형",
-    `- 정형 데이터: 행과 열이 정해진 데이터 (관계형 DB 테이블, 스프레드시트)
-- 반정형 데이터: 구조 정보를 함께 담은 데이터 (JSON, XML, 로그)
-- 비정형 데이터: 형태가 정해지지 않은 데이터 (사진, 음성, 자유 글)`,
+    [
+      { type: "text", text: "데이터는 구조에 따라 세 가지로 나뉩니다." },
+      {
+        type: "table",
+        rows: [
+          ["유형", "설명", "예시"],
+          ["정형", "행과 열이 정해진 데이터", "관계형 DB 테이블, 스프레드시트"],
+          ["반정형", "구조 정보를 데이터 안에 함께 담음", "JSON, XML, 로그"],
+          ["비정형", "형태가 정해지지 않은 데이터", "사진, 음성, 자유 글"],
+        ],
+      },
+      {
+        type: "box",
+        kind: "tip",
+        title: "반정형이 헷갈린다면",
+        text: "구조를 설명하는 정보(태그, 키)를 데이터 안에 품고 있는지가 기준입니다.",
+      },
+    ],
   ],
   [
     "데이터 이해",
@@ -68,9 +84,7 @@ const rows: [subject: string, title: string, body: string][] = [
   ],
 ];
 
-export const SAMPLE_SUMMARIES: Summary[] = rows.map(([subject, title, body], i) => ({
-  id: `sample-summary-${i + 1}`,
-  subject,
-  title,
-  body,
-}));
+export const SAMPLE_SUMMARIES: Summary[] = rows.map(([subject, title, content], i) => {
+  const blocks: Block[] = typeof content === "string" ? [{ type: "text", text: content }] : content;
+  return { id: `sample-summary-${i + 1}`, subject, title, blocks, body: blocksToText(blocks) };
+});

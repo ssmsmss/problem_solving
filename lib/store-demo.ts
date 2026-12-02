@@ -1,7 +1,8 @@
 import { shuffle, summarize } from "./quiz.ts";
 import { SAMPLE_SUMMARIES } from "./sample-summaries.ts";
 import { SAMPLE_QUESTIONS } from "./sample.ts";
-import { matchQuestions, matchSummaries } from "./summary.ts";
+import { readBlocks } from "./blocks.ts";
+import { matchQuestions, matchSummaries, withBody } from "./summary.ts";
 import type { Store } from "./store.ts";
 import type { Answer, MockResult, Mode, Question, SubjectStat, Summary, WrongItem } from "./types.ts";
 
@@ -49,7 +50,9 @@ export function demoStore(): Store {
   const bank = (data = load()) => (data.questions.length ? data.questions : SAMPLE_QUESTIONS);
 
   // 처음 고칠 때 예시 자료를 복사해 두고, 그 뒤로는 저장된 목록을 씁니다.
-  const notes = (data = load()) => data.summaries ?? SAMPLE_SUMMARIES;
+  // 이전 버전에서 저장한 항목(blocks 없음)은 글 블록 하나로 읽습니다.
+  const notes = (data = load()): Summary[] =>
+    (data.summaries ?? SAMPLE_SUMMARIES).map((s) => ({ ...s, blocks: readBlocks(s.blocks, s.body ?? "") }));
   const saveNotes = (data: Saved, summaries: Summary[]) => {
     if (!save({ ...data, summaries })) throw new Error("브라우저 저장 공간에 쓸 수 없습니다.");
   };
@@ -68,15 +71,24 @@ export function demoStore(): Store {
     },
     async addSummary(item) {
       const data = load();
-      const added = { ...item, id: `local-summary-${Date.now()}-${Math.random().toString(36).slice(2, 8)}` };
+      const added = { ...withBody(item), id: `local-summary-${Date.now()}-${Math.random().toString(36).slice(2, 8)}` };
       saveNotes(data, [...notes(data), added]);
       return added;
     },
     async updateSummary(id, item) {
       const data = load();
       const list = [...notes(data)];
-      list[findNote(list, id)] = { ...item, id };
+      list[findNote(list, id)] = { ...withBody(item), id };
       saveNotes(data, list);
+    },
+    // 브라우저 저장 공간이 작아 데모 모드에서는 이미지를 쓰지 않습니다.
+    imagesEnabled: false,
+    async uploadImage() {
+      throw new Error("이미지는 Supabase를 연결한 뒤 올릴 수 있습니다.");
+    },
+    async deleteImages() {},
+    async imageUrls() {
+      return {};
     },
     async deleteSummary(id) {
       const data = load();
