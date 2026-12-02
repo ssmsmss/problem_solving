@@ -13,6 +13,7 @@ const NAV = [
   { href: "/wrong", label: "오답노트" },
   { href: "/bookmarks", label: "북마크" },
   { href: "/stats", label: "학습 통계" },
+  { href: "/theory", label: "이론 검색" },
 ];
 
 export function Shell({ children }: { children: ReactNode }) {
@@ -35,6 +36,7 @@ export function Shell({ children }: { children: ReactNode }) {
         </nav>
         <div className="account">
           {isAdmin && link("/admin", "문제 등록")}
+          {isAdmin && link("/admin/summaries", "요약 자료 등록")}
           {!isDemo &&
             (user ? (
               <button className="nav-link" onClick={() => supabase?.auth.signOut()}>

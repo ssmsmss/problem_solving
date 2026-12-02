@@ -11,6 +11,7 @@ const CARDS = [
   { href: "/wrong", title: "오답노트", text: "틀린 문제만 모아서 다시 풀기" },
   { href: "/bookmarks", title: "북마크", text: "표시해 둔 문제만 따로 풀기" },
   { href: "/stats", title: "학습 통계", text: "과목별 정답률과 약한 과목 확인" },
+  { href: "/theory", title: "이론 검색", text: "요약 자료와 문제·해설에서 개념 찾기" },
 ];
 
 function Summary() {

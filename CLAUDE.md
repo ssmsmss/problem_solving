@@ -12,6 +12,8 @@
 - 링크로 바로 사용
 - 북마크, 북마크 문제풀이, 문제별 메모(사라지지 않아야 함), 해설 보완 작성 → 구현함
 - 문제를 PDF로 한 번에 업로드하고 싶음 (아래 "다음 작업")
+- 요약 자료를 넣어 이론을 검색하고 싶음 → 구현함 (0003 마이그레이션)
+- 이미지가 들어간 문제 등록 희망 (아래 "다음 작업")
 
 ## 현재 상태
 - Next.js(App Router, 클라이언트 컴포넌트 위주) + supabase-js. 화면, DB 스키마, CSV/엑셀 등록까지 작성함
@@ -19,18 +21,22 @@
 - 0002 마이그레이션: bookmarks, memos, extra_explanations. 추가 해설은 "관리자 작성, 모두 조회"로 구현 (사용자에게 다르게 원하는지 확인 가능)
 - 메모와 추가 해설이 있는 문제는 `on delete restrict`로 삭제 차단
 - 홈 화면 설치용 manifest와 아이콘 추가 (오프라인 미지원)
-- GitHub 저장소(ssmsmss/problem_solving) 최상위에 업로드함. Vercel 배포, Supabase 프로젝트 연결은 아직 안 함
+- 0003 마이그레이션: summaries(과목·자료 이름·제목·본문), search_summaries/search_questions(공백으로 나눈 모든 단어 포함, position() 부분 일치), replace_summaries(같은 과목·자료 이름 통째 교체, 관리자만)
+- 요약 자료는 lib/summary.ts 의 splitSections 로 '#' 제목 기준 분리. 화면: app/theory(검색), app/admin/summaries(등록)
+- GitHub 저장소(ssmsmss/problem_solving) main 에 병합됨. 사용자가 Vercel(problem-solving-pi.vercel.app)에 배포하고 Supabase 연결 진행 중 (0001, 0002 실행 여부와 관리자 지정은 사용자 확인 필요)
 - 설치와 설정 순서는 README.md 참고
 
 ## 검증 범위
-- 확인: `tests/logic.test.ts` 7개 통과
+- 확인: `tests/logic.test.ts` 11개 통과 (요약 자료 분리·검색 포함)
+- 확인: 0003 마이그레이션을 로컬 Postgres 16에서 0001, 0002 뒤에 실행. 교체 저장, 검색, 일반 사용자 쓰기 차단, anon 실행 차단 확인
+- 확인: 데모 모드에서 이론 검색·요약 자료 등록 화면을 Playwright로 시험 (데스크톱, iPhone 13 폭)
 - 확인: 마이그레이션 SQL(0001, 0002)의 채점, RLS, 권한을 auth 스키마를 흉내 낸 로컬 Postgres 16에서 시험
 - 확인: 데모 모드 화면 흐름을 next/link, next/navigation 대체 코드와 esbuild로 묶어 브라우저에서 시험
 - 확인: `npm ci`, `npm test`, `npm run typecheck`, `npm run build` 통과 (Node 22, Next.js 16.4.6). package-lock.json 커밋, CI는 `npm ci` 사용
-- **미확인: Supabase 연결, Vercel 배포**
+- **미확인: 실제 Supabase에서 0003 실행** (사용자가 SQL Editor에서 실행해야 함)
 
 ## 다음 작업
-1. Vercel 배포, Supabase 설정 (계정 작업은 사용자 확인 후 진행)
+1. 이미지 문제 지원 (사용자 답변 대기: 보기에도 그림이 있는지, 한 문제에 몇 장인지). 제안안: Storage 비공개 버킷, questions 에 이미지 칸 추가(0004), CSV '이미지' 열에 파일 이름, 등록 화면에서 파일 함께 선택
 2. PDF 일괄 업로드 (보류: 현재 사용자에게 PDF 없음. 설계만 제안했고 확정 전. 실제 PDF 샘플과 업로드 빈도를 먼저 확인)
    - PDF를 브라우저에서 Supabase Storage 비공개 버킷으로 직접 업로드, 작업 상태 기록
    - 서버에서 5~10쪽 단위(1쪽 겹침)로 나눠 Claude API로 구조화 추출

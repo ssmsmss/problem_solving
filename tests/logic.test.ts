@@ -5,6 +5,8 @@ import { decodeText, parseTable, toQuestions } from "../lib/import.ts";
 import { allocate, formatTime, summarize } from "../lib/quiz.ts";
 import { SAMPLE_QUESTIONS } from "../lib/sample.ts";
 import { demoStore } from "../lib/store-demo.ts";
+import { SAMPLE_SUMMARIES } from "../lib/sample-summaries.ts";
+import { highlight, matchQuestions, matchSummaries, snippet, splitSections, toSummaries } from "../lib/summary.ts";
 
 test("문항 배분은 요청 수와 보유 수를 넘지 않는다", () => {
   const counts = [{ subject: "가", count: 5 }, { subject: "나", count: 5 }, { subject: "다", count: 10 }];
@@ -83,5 +85,64 @@ test("북마크, 메모, 추가 해설은 기록을 초기화해도 남는다", 
   await reopened.saveMemo(a.id, "  ");
   assert.deepEqual(await reopened.bookmarkIds(), [b.id]);
   assert.equal(await reopened.getMemo(a.id), "");
+  delete (globalThis as any).localStorage;
+});
+
+test("요약 자료를 # 제목 기준으로 나눈다", () => {
+  const text = "머리말\n# 정규화\n중복 제거\n## 제1정규형\n원자값\n```\n# 코드 안 제목은 무시\n```\n### 예시\n표\n# 반정규화\n성능 개선\n";
+  const sections = splitSections(text, "1과목 요약");
+  assert.deepEqual(
+    sections.map((s) => s.title),
+    ["1과목 요약", "정규화", "정규화 > 제1정규형", "정규화 > 제1정규형 > 예시", "반정규화"],
+  );
+  assert.equal(sections[2].body, "원자값\n```\n# 코드 안 제목은 무시\n```");
+  assert.deepEqual(splitSections("제목 없는 글", "자료").map((s) => s.title), ["자료"]);
+  // 제목만 있고 본문이 없는 항목은 만들지 않음
+  assert.deepEqual(splitSections("# 빈 제목\n# 본문 있음\n내용", "x").map((s) => s.title), ["본문 있음"]);
+});
+
+test("요약 자료 등록 전 확인: 같은 제목에 번호를 붙이고 빈 과목은 막는다", () => {
+  const ok = toSummaries(" 데이터 ", "요약", [{ title: "A", body: "1" }, { title: "A", body: "2" }]);
+  assert.deepEqual(ok.errors, []);
+  assert.deepEqual(ok.summaries.map((s) => [s.subject, s.title, s.sortOrder]), [["데이터", "A", 0], ["데이터", "A (2)", 1]]);
+  assert.equal(toSummaries("", "요약", []).errors.length, 1);
+  assert.equal(toSummaries("과목", "요약", [{ title: "긴 글", body: "가".repeat(20001) }]).errors.length, 1);
+});
+
+test("이론 검색: 모든 단어가 들어간 항목, 제목 일치 우선, 강조 표시", () => {
+  const found = matchSummaries(SAMPLE_SUMMARIES, "3v", null);
+  assert.equal(found[0].title, "빅데이터의 특징 > 3V");
+  assert.ok(found.every((s) => `${s.title}${s.body}`.toLowerCase().includes("3v")));
+  assert.equal(matchSummaries(SAMPLE_SUMMARIES, "범주화 30대", null).length, 1);
+  assert.equal(matchSummaries(SAMPLE_SUMMARIES, "범주화 없는단어", null).length, 0);
+  assert.equal(matchSummaries(SAMPLE_SUMMARIES, "", "데이터 분석").every((s) => s.subject === "데이터 분석"), true);
+  assert.ok(matchQuestions(SAMPLE_QUESTIONS, "범주화").length >= 1);
+  assert.deepEqual(highlight("Volume과 volume", ["vol"]), [
+    { text: "Vol", hit: true },
+    { text: "ume과 ", hit: false },
+    { text: "vol", hit: true },
+    { text: "ume", hit: false },
+  ]);
+  assert.equal(snippet("가".repeat(200) + "목표" + "나".repeat(200), ["목표"], 20).includes("목표"), true);
+});
+
+test("데모 모드 요약 자료: 같은 자료 이름으로 다시 올리면 교체된다", async () => {
+  const mem = new Map<string, string>();
+  (globalThis as any).localStorage = {
+    getItem: (k: string) => mem.get(k) ?? null,
+    setItem: (k: string, v: string) => void mem.set(k, v),
+  };
+  const s = demoStore();
+  await s.replaceSummaries("과목", "자료", [{ subject: "과목", source: "자료", title: "가", body: "하나", sortOrder: 0 }]);
+  await s.replaceSummaries("과목", "자료", [
+    { subject: "과목", source: "자료", title: "나", body: "둘", sortOrder: 0 },
+    { subject: "과목", source: "자료", title: "다", body: "셋", sortOrder: 1 },
+  ]);
+  assert.deepEqual(await s.summarySources(), [{ subject: "과목", source: "자료", count: 2 }]);
+  assert.deepEqual((await s.searchSummaries("", null)).map((x) => x.title), ["나", "다"]);
+  await s.deleteSummaries("과목", "자료");
+  assert.deepEqual(await s.summarySources(), []);
+  // 올린 자료가 없으면 예시 자료를 보여 줌
+  assert.equal((await s.searchSummaries("", null)).length, SAMPLE_SUMMARIES.length);
   delete (globalThis as any).localStorage;
 });

@@ -149,13 +149,29 @@ input, select, textarea { padding: 10px 12px; border: 1px solid var(--line); bor
 .editor-foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; font-size: 0.85rem; }
 .item-actions { display: flex; justify-content: flex-end; margin-top: 4px; }
 
+/* 이론 검색 */
+mark { background: #ffe58a; color: #171a2b; border-radius: 3px; padding: 0 1px; }
+.small { font-size: 0.85rem; }
+.search { font-size: 1.05rem; padding: 12px 14px; }
+.summary-list { display: flex; flex-direction: column; gap: 8px; }
+.summary-item { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
+.summary-item > summary { cursor: pointer; display: flex; flex-direction: column; gap: 2px; padding: 14px 16px; }
+.summary-item[open] > summary { border-bottom: 1px solid var(--line); }
+.summary-item > .question { border: 0; }
+.snippet { color: var(--muted); font-size: 0.9rem; }
+.summary-body { padding: 16px; white-space: pre-wrap; }
+.grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.example { white-space: pre-wrap; background: var(--bg); border-radius: 8px; padding: 12px; margin: 12px 0; font-size: 0.85rem; }
+.preview-list { list-style: decimal; padding-left: 24px; }
+code { background: var(--accent-soft); border-radius: 4px; padding: 0 4px; }
+
 @media (max-width: 720px) {
   .shell { display: block; }
   .side { position: static; height: auto; flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; padding: 12px 16px; gap: 8px; border-right: 0; border-bottom: 1px solid var(--line); }
   .brand { padding: 0; }
   .account { margin: 0; flex-direction: row; }
   .nav { position: fixed; bottom: 0; left: 0; right: 0; z-index: 10; flex-direction: row; justify-content: space-around; background: var(--surface); border-top: 1px solid var(--line); padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); }
-  .nav-link { font-size: 0.75rem; padding: 8px 3px; white-space: nowrap; }
+  .nav-link { font-size: 0.72rem; padding: 8px 2px; white-space: nowrap; letter-spacing: -0.02em; }
   .main { padding: 20px 16px 96px; }
   .hint { display: none; }
 }
